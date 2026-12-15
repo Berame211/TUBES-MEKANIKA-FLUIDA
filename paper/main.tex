@@ -1,0 +1,363 @@
+% !TEX program = pdflatex
+% Template Jurnal IEEE 2-Kolom untuk Tugas Fisika Terapan Part 2: Mekanika Fluida
+% Kompilasi di Overleaf: unggah paper/main.tex, paper/references.bib, dan folder figures/*.pdf
+\documentclass[journal]{IEEEtran}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext}
+\usepackage[indonesian]{babel}
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{microtype}
+\usepackage{balance}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{./}{../figures/}{figures/}}
+
+\begin{document}
+
+\title{Simulasi Rantai Pengukuran Berbasis Sensor Beda Tekanan pada Stasiun Tangki Proses Industri: Kalibrasi Level Hidrostatik, Meter Aliran Venturi (ISO~5167), Batas Kavitasi, dan Uji Silang Pengosongan Tangki}
+
+\author{Muhammad Daviq Atthoirohman~(NRP: 2042251012),~%
+Higmatiar Maulana Sakti~(NRP: 2042251128)%
+\thanks{Para penulis adalah mahasiswa Program Studi Sarjana Terapan Teknologi Rekayasa Instrumentasi, Departemen Teknik Instrumentasi, Fakultas Vokasi, Institut Teknologi Sepuluh Nopember (ITS), Surabaya 60111, Indonesia. Tugas Mata Kuliah Fisika Terapan Part 2: Mekanika Fluida (Dosen Pengampu: Ahmad Radhy, S.Si., M.Si.).}%
+\thanks{Kode sumber simulasi Python dan dataset tersedia pada repositori kelompok.}}
+
+\markboth{Fisika Terapan -- Part 2: Mekanika Fluida, Departemen Teknik Instrumentasi ITS}%
+{Rantai Pengukuran Sensor Beda Tekanan pada Stasiun Tangki Proses Industri}
+
+\maketitle
+
+\begin{abstract}
+Sebagian besar besaran proses di industri---seperti tinggi permukaan zat cair (\textit{level}), rapat massa ($\rho$), dan laju aliran ($Q$)---pada akhirnya diukur melalui satu besaran fisis utama, yakni \textbf{tekanan}. Penelitian ini membangun simulasi Python rantai pengukuran lengkap untuk sebuah stasiun tangki air proses skala pilot industri ($D_t = 0{,}400\text{ m}$, $H_{\max} = 0{,}800\text{ m}$) yang mengintegrasikan hidrostatika, gaya pada jendela inspeksi, meter Venturi ISO~5167 ($\beta = 0{,}500$), batas kavitasi, serta dinamika pengosongan tangki dengan satu transduser virtual \textbf{MPX5010DP} ($0\text{--}10\text{ kPa}$, ADC 10-bit). Pada tahap hidrostatika, integrasi numerik kaidah Simpson berimpit dengan solusi analitik fluida bergradien hingga galat $2{,}28 \times 10^{-14}\%$ dan membuktikan bahwa pengabaian gradien atau adanya lapisan minyak $0{,}20\text{ m}$ memicu galat pemodelan $-1{,}96\%$ dan $-25{,}7\text{ mm}$ meskipun sensor bekerja sempurna. Kalibrasi level terkoreksi nol menghasilkan rapat massa $\rho_{\text{reg}} = (998{,}4 \pm 3{,}7)\text{ kg/m}^3$ ($R^2 = 0{,}99997$), sepakat dengan metode gravimetri bebas ($E_n = 0{,}06 \le 1$). Pada jalur suplai, kalibrasi Venturi menghasilkan koefisien debit $C_d = 0{,}9805 \pm 0{,}0053$ ($R^2 = 0{,}99990$) dan menunjukkan bahwa pelat orifis menimbulkan rugi tekanan permanen $18{,}9$ kali lebih besar ($8{,}51\text{ kPa}$ vs $0{,}45\text{ kPa}$) pada debit kerja $0{,}955\text{ L/s}$. Pemetaan kavitasi menegaskan penurunan margin aman hingga $62\%$ ketika meter dipindah ke sisi isap pompa ($35\text{ kPa}$ mutlak) pada suhu $60^\circ\text{C}$. Pada uji pengosongan tangki, penyelesai ODE Runge--Kutta orde-4 (RK4) unggul jauh di atas metode Euler ($1{,}11 \times 10^{-6}\text{ mm}$ vs $2{,}043\text{ mm}$ pada $\Delta t = 5\text{ s}$), dan koefisien debit orifis kuras dari metode transien ($0{,}6187 \pm 0{,}0043$) sepakat dengan metode penampungan tunak ($0{,}6143 \pm 0{,}0059$) pada $E_n = 0{,}60 \le 1$. Terakhir, anggaran ketidakpastian GUM ($Q = 0{,}9554 \pm 0{,}0077\text{ L/s}$; $u_{\text{rel}} = 0{,}81\%$) tervalidasi oleh simulasi Monte Carlo $10\,000$ sampel dalam selisih simpangan baku $1{,}06\%$, serta mengungkap dominasi $C_d$ ($45{,}3\%$) dan kuadrat diameter leher $d$ ($43{,}5\%$) atas bacaan beda tekanan ($9{,}6\%$).
+\end{abstract}
+
+\begin{IEEEkeywords}
+mekanika fluida, sensor beda tekanan, hidrostatika, meter Venturi, ISO 5167, kavitasi, metode RK4, bilangan En, ketidakpastian GUM.
+\end{IEEEkeywords}
+
+\section{Pendahuluan}
+\IEEEPARstart{D}{alam} praktik teknik instrumentasi di kilang minyak, pabrik kimia, instalasi pengolahan air, hingga laboratorium kalibrasi, hampir seluruh besaran proses utama pada sistem fluida dibaca melalui \textit{tekanan} \cite{white2016,cengel2020}. Karena fluida diam tidak mampu menahan tegangan geser, gaya permukaan yang tersisa hanyalah tekanan normal sehingga tinggi kolom zat cair terbaca lewat hubungan hidrostatika $p = \rho g h$ \cite{mohindru2023}. Ketika fluida mengalir melewati penyempitan pipa, hukum kontinuitas mempercepat aliran dan persamaan Bernoulli menerjemahkan kenaikan energi kinetik itu menjadi penurunan tekanan $\Delta p \propto Q^2$ yang dapat ditangkap oleh transmiter beda tekanan (\textit{differential pressure transmitter}) \cite{iso5167}.
+
+Bagi mahasiswa Teknik Instrumentasi tingkat awal, tantangan terbesar bukan sekadar menghafal rumus fisika, melainkan memahami bagaimana persamaan ideal tersebut bekerja dalam satu \textbf{rantai pengukuran nyata}---mulai dari proses fisis, transduser diafragma piezoresistif, kuantisasi \textit{analog-to-digital converter} (ADC), prosedur koreksi nol (\textit{zeroing}), kalibrasi regresi, hingga pelaporan ketidakpastian \cite{kanekal2024,tufino2024,patel2025}. Di lapangan industri, pembacaan yang meleset sering kali bukan disebabkan oleh rusaknya sensor, melainkan oleh kelirunya asumsi pemodelan (seperti perubahan rapat massa fluida atau hilangnya koreksi titik nol) atau pemasangan instrumen di lokasi berisiko kavitasi \cite{liu2026,platte2021}.
+
+Untuk menjembatani teori mekanika fluida dengan aplikasi instrumentasi industri secara intuitif, studi ini memodelkan sebuah \textbf{stasiun tangki air proses skala pilot industri} yang seluruh besaran prosesnya dipantau menggunakan satu model sensor beda tekanan MEMS virtual (\textbf{MPX5010DP}, rentang $0\text{--}10\text{ kPa}$, ADC 10-bit). Kontribusi utama karya ini mencakup:
+\begin{enumerate}
+    \item Integrasi seluruh konsep mekanika fluida---hidrostatika, fluida bergradien dan berlapis, gaya pada jendela inspeksi, meter aliran Venturi vs orifis ISO~5167, kavitasi, dan pengosongan tangki---ke dalam satu sistem stasiun proses yang konkret dan mudah dipahami.
+    \item Demonstrasi kuantitatif perbedaan antara \textbf{galat numerik} (kaidah Simpson dan RK4 vs Euler) dengan \textbf{galat pemodelan} (mengabaikan gradien $\rho$, lapisan minyak, faktor kecepatan datang $E$, dan tekanan uap kavitasi), serta penegasan pentingnya memeriksa \textit{intersep regresi} selain koefisien determinasi $R^2$.
+    \item Penerapan prinsip metrologi \textit{``satu besaran, dua metode bebas''} menggunakan bilangan kesepakatan $E_n$ \cite{gum2008} pada dua besaran sekaligus ($\rho$ dan $C_{d,0}$), dilengkapi anggaran ketidakpastian GUM dan validasi Monte Carlo $10\,000$ iterasi \cite{jcgm101,castro2021}.
+\end{enumerate}
+
+\section{Landasan Teori}
+
+\subsection{Tekanan Hidrostatika, Galat Model, dan Pusat Tekanan}
+Dari kesetimbangan elemen fluida diam berluas penampang $A$ dan tinggi $dz$ pada sumbu vertikal $z$ positif ke atas, gradien tekanan memenuhi persamaan dasar hidrostatika \cite{white2016}:
+\begin{equation}
+\frac{dp}{dz} = -\rho g.
+\label{eq:hidrostatika_dasar}
+\end{equation}
+Untuk zat cair takmampat dengan rapat massa $\rho$ konstan dan kedalaman $h$ diukur dari muka bebas bertekanan $p_0$, integrasi \eqref{eq:hidrostatika_dasar} menghasilkan $p = p_0 + \rho g h$, atau dalam acuan atmosfer ($p_{\text{gauge}} = p - p_{\text{atm}}$):
+\begin{equation}
+p_{\text{gauge}} = \rho g h \quad \Longrightarrow \quad h = \frac{p_{\text{gauge}}}{\rho g}.
+\label{eq:level_hidrostatik}
+\end{equation}
+Persamaan \eqref{eq:level_hidrostatik} menegaskan mengapa transmiter level hidrostatik sangat rentan terhadap pergeseran $\rho$: apabila tangki berisi fluida berlapis tak saling campur, tekanan dasar mengikuti $p_{\text{dasar}} = \sum_i \rho_i g h_i$, sedangkan apabila rapat massa berubah secara kontinu terhadap kedalaman, $\rho(z) = \rho_0 (1 + a_{\text{grad}} z)$, maka tekanan dasar sebenarnya menjadi:
+\begin{equation}
+\begin{aligned}
+p_{\text{grad}} &= \int_0^H \rho_0 (1 + a_{\text{grad}} z) g\,dz \\
+&= \rho_0 g \left(H + \tfrac{1}{2} a_{\text{grad}} H^2\right).
+\end{aligned}
+\label{eq:fluida_bergradien}
+\end{equation}
+Jika sistem kendali tetap menggunakan $\rho_0$ konstan pada \eqref{eq:level_hidrostatik}, pembacaan level akan selalu lebih rendah daripada tinggi permukaan sesungguhnya.
+
+Selain mengukur level, desain mekanik dinding tangki memerlukan gaya hidrostatik total pada bidang terendam tegak, misalnya jendela inspeksi (\textit{sight glass}) persegi panjang selebar $b$ dari kedalaman $h_1$ sampai $h_2$ ($H_w = h_2 - h_1$, luas $A_w = b H_w$, titik berat $h_c = \frac{1}{2}(h_1+h_2)$). Karena tekanan bertambah linear terhadap kedalaman, gaya resultan $F$ dan kedalaman titik tangkapnya (pusat tekanan $h_{\text{cp}}$) dirumuskan sebagai \cite{cengel2020}:
+\begin{equation}
+F = \rho g h_c A_w, \qquad h_{\text{cp}} = h_c + \frac{I_c}{h_c A_w}, \qquad I_c = \frac{b H_w^3}{12}.
+\label{eq:pusat_tekanan}
+\end{equation}
+Karena $I_c > 0$, pusat tekanan $h_{\text{cp}}$ selalu terletak lebih dalam daripada titik berat $h_c$, sehingga gaya hidrostatik menimbulkan momen guling terhadap poros tengah jendela.
+
+\subsection{Kontinuitas, Persamaan Bernoulli, dan Meter Aliran ISO 5167}
+Untuk aliran tunak fluida takmampat dalam pipa berpenampang $A_1$ (diameter $D$) yang menyempit ke leher $A_2$ (diameter $d$, rasio diameter $\beta = d/D$), hukum kekekalan massa (persamaan kontinuitas) mengikat kecepatan rata-rata di kedua penampang \cite{cengel2020}:
+\begin{equation}
+Q = A_1 v_1 = A_2 v_2 \quad \Longrightarrow \quad v_1 = v_2 \beta^2.
+\label{eq:kontinuitas}
+\end{equation}
+Dengan menerapkan persamaan Bernoulli sepanjang garis arus mendatar ($z_1 = z_2$) untuk aliran tunak, takmampat, dan tanpa rugi gesekan, diperoleh $p_1 - p_2 = \frac{1}{2}\rho(v_2^2 - v_1^2)$. Menggabungkan \eqref{eq:kontinuitas} dan memasukkan koefisien debit empiris $C_d$ menghasilkan persamaan baku meter beda tekanan \textbf{ISO~5167-1:2022} \cite{iso5167,dayev2021}:
+\begin{equation}
+Q = C_d A_2 E \sqrt{\frac{2 \Delta p}{\rho}}, \qquad E = \frac{1}{\sqrt{1 - \beta^4}},
+\label{eq:iso5167}
+\end{equation}
+dengan $E$ adalah \textbf{faktor kecepatan datang} (\textit{velocity of approach factor}) yang mengoreksi fakta bahwa fluida sudah bergerak dengan laju $v_1$ sebelum memasuki leher penyempitan. Melupakan faktor $E$ (menganggap $v_1 \approx 0$) menimbulkan galat relatif sistematis sebesar $\sqrt{1-\beta^4} - 1$.
+
+\subsection{Rugi Tekanan Permanen dan Batas Aman Kavitasi}
+Meskipun transmiter membaca $\Delta p = p_1 - p_2$ di leher penyempitan, tidak seluruh beda tekanan tersebut hilang menjadi panas. Pada \textbf{meter Venturi}, kerucut difuser yang landai memulihkan sekitar $90\%$ tekanan sehingga rugi tekanan permanennya hanya $\Delta p_{\text{perm,vent}} \approx 0{,}10\,\Delta p$. Sebaliknya, \textbf{pelat orifis} menimbulkan pusaran turbulen kuat di hilir dengan koefisien debit jauh lebih kecil ($C_d \approx 0{,}61$) dan rugi tekanan permanen baku $\Delta p_{\text{perm,orif}} \approx (1 - \beta^{1{,}9})\,\Delta p_{\text{orif}}$ \cite{chinello2025}, yang membebani konsumsi daya listrik pompa secara terus-menerus:
+\begin{equation}
+P_{\text{listrik}} = \frac{\Delta p_{\text{perm}} \, Q}{\eta_{\text{pompa}}}.
+\label{eq:daya_pompa}
+\end{equation}
+
+Selain aspek efisiensi, persamaan Bernoulli membatasi laju aliran maksimum agar zat cair tidak mendidih pada suhu operasi di titik tekanan terendah (leher Venturi). Gejala terbentuk dan pecahnya gelembung uap tersebut---\textbf{kavitasi}---merusak permukaan logam dan menghentikan respons wajar $\Delta p$ terhadap $Q$ (kegagalan ``diam-diam''). Syarat aman kavitasi wajib diperiksa dalam \textbf{tekanan mutlak}, bukan tekanan \textit{gauge} \cite{white2016}:
+\begin{equation}
+\begin{aligned}
+p_{\text{leher,abs}} &> p_{\text{uap}}(T), \\
+Q_{\max} &= C_d A_2 E \sqrt{\frac{2\left(p_{1,\text{abs}} - p_{\text{uap}}(T)\right)}{\rho(T)}}.
+\end{aligned}
+\label{eq:kavitasi}
+\end{equation}
+
+\subsection{Dinamika Pengosongan Tangki, Uji Silang \texorpdfstring{$E_n$}{En}, dan GUM}
+Apabila tangki silinder berluas penampang $A_t$ dikosongkan melalui lubang orifis dasar berluas $A_0$ dan koefisien debit $C_{d,0}$, penggabungan teorema Torricelli ($Q = C_{d,0} A_0 \sqrt{2gh}$) dengan neraca volume $A_t (dh/dt) = -Q$ menghasilkan persamaan diferensial biasa (ODE) orde-1 taklinear:
+\begin{equation}
+\frac{dh}{dt} = -k \sqrt{h}, \qquad k = \frac{C_{d,0} A_0}{A_t}\sqrt{2g},
+\label{eq:ode_tangki}
+\end{equation}
+dengan solusi analitik tertutup untuk tinggi awal $h_0$:
+\begin{equation}
+h(t) = \left(\sqrt{h_0} - \frac{k t}{2}\right)^2, \qquad t_{\text{kosong}} = \frac{2\sqrt{h_0}}{k}.
+\label{eq:analitik_tangki}
+\end{equation}
+Persamaan \eqref{eq:analitik_tangki} menunjukkan bahwa $\sqrt{h}$ turun secara linear terhadap $t$ dengan kemiringan $-k/2$, sehingga regresi $\sqrt{h}$ vs $t$ dapat mengekstrak $C_{d,0}$ sekaligus memulihkan $h_0$ dari titik potongnya sebagai uji mandiri terhadap nol sensor.
+
+Untuk membandingkan dua metode pengukuran bebas secara kuantitatif ($x_1 \pm u_1$ dan $x_2 \pm u_2$), standar metrologi memakai \textbf{bilangan kesepakatan $E_n$} \cite{gum2008}:
+\begin{equation}
+E_n = \frac{|x_1 - x_2|}{\sqrt{u_1^2 + u_2^2}} \le 1.
+\label{eq:bilangan_En}
+\end{equation}
+Sementara itu, untuk model perkalian pangkat $Q = \prod_i x_i^{p_i}$ pada \eqref{eq:iso5167}, metode \textbf{GUM (JCGM 100:2008)} merumuskan ketidakpastian baku relatif gabungan sebagai \cite{gum2008,readerharris2021}:
+\begin{equation}
+\left(\frac{u_c(Q)}{Q}\right)^2 = \sum_i p_i^2 \left(\frac{u(x_i)}{x_i}\right)^2,
+\label{eq:gum}
+\end{equation}
+dengan pangkat sensitivitas untuk diameter leher $p_d = 2 + 2\beta^4/(1-\beta^4)$ dan diameter pipa $p_D = -2\beta^4/(1-\beta^4)$. Kesahihan pendekatan linear \eqref{eq:gum} terhadap ketaklinearan akar kuadrat \eqref{eq:iso5167} divalidasi dengan simulasi Monte Carlo sesuai JCGM~101:2008 \cite{jcgm101,castro2021}.
+
+\section{Metode Simulasi dan Rantai Pengukuran}
+
+Seluruh model fisik, akuisisi sensor virtual, analisis regresi, dan visualisasi diimplementasikan secara modular pada skrip Python \texttt{src/fluid\_simulation.py} menggunakan \texttt{numpy} dan \texttt{matplotlib} dengan \textit{seed} pembangkit acak tetap (\texttt{default\_rng(202602)}). Parameter stasiun proses dan sensor virtual dirangkum pada Tabel~\ref{tab:params}.
+
+\begin{table}[!t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.12}
+\caption{Parameter Stasiun Tangki Proses dan Sensor Virtual MPX5010DP}
+\label{tab:params}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}ll@{}}
+\toprule
+\textbf{Parameter Sistem} & \textbf{Nilai} \\
+\midrule
+\multicolumn{2}{@{}l}{\textit{Tangki Proses, Jendela Inspeksi, \& Orifis Kuras}} \\
+Diameter tangki ($D_t$), tinggi ($H_{\max}$) & $0{,}400\text{ m}$, $0{,}800\text{ m}$ \\
+Air $20^\circ\text{C}$ ($\rho$, $\mu$) & $998{,}0\text{ kg/m}^3$, $1{,}002\text{ mPa}\cdot\text{s}$ \\
+Jendela ($b \times H_w$, $h$) & $0{,}15 \times 0{,}30\text{ m}$, $[0{,}40;\,0{,}70]\text{ m}$ \\
+Orifis kuras ($d_0$, $C_{d,0,\text{acuan}}$) & $12{,}0\text{ mm}$, $0{,}620$ \\
+\midrule
+\multicolumn{2}{@{}l}{\textit{Jalur Suplai \& Meter Aliran ISO 5167}} \\
+Diameter pipa ($D$), leher ($d$), $\beta$ & $40{,}0\text{ mm}$, $20{,}0\text{ mm}$, $0{,}500$ \\
+$C_d$ acuan Venturi / Pelat Orifis & $0{,}978$ / $0{,}610$ \\
+\midrule
+\multicolumn{2}{@{}l}{\textit{Sensor Beda Tekanan Virtual MPX5010DP + Arduino}} \\
+Rentang tekanan, tegangan keluaran & $0\text{--}10\text{ kPa}$, $0{,}20\text{--}4{,}70\text{ V}$ \\
+ADC 10-bit ($5{,}0\text{ V}$), LSB & $1023$, $10{,}86\text{ Pa}$ ($1{,}11\text{ mmH}_2\text{O}$) \\
+Offset, histeresis, derau & $+185\text{ Pa}$, $\pm 12\text{ Pa}$, $\sigma=28\text{ Pa}$ \\
+Perataan cuplikan (\textit{oversampling}) & $200$ cuplikan per titik ukur \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Rantai pengukuran virtual dieksekusi dalam lima tahap berurutan:
+\begin{enumerate}
+    \item \textbf{Sensor Virtual MPX5010DP}: Setiap pembacaan menyintesis $200$ cuplikan tekanan dengan tambahan \textit{offset} nol $+185\text{ Pa}$, histeresis arah ($\pm 12\text{ Pa}$), serta derau Gaussian $\sigma = 28\text{ Pa}$, mengonversinya menjadi tegangan ($0{,}45\text{ V/kPa}$), mengkuantisasi pada ADC 10-bit, lalu merata-ratakannya. Prosedur nol pada tangki kosong menghasilkan $p_{\text{nol}} = 185{,}89\text{ Pa}$ yang dikurangkan pada seluruh pengukuran terkoreksi.
+    \item \textbf{Hidrostatika \& Uji Silang $\rho$}: Menguji integrasi Simpson ($n = 2000$) terhadap solusi analitik \eqref{eq:fluida_bergradien} dan \eqref{eq:pusat_tekanan}, menghitung dampak kasus galat pemodelan (lapisan minyak $0{,}20\text{ m}$ dan kenaikan suhu air ke $35^\circ\text{C}$), serta mensimulasikan kalibrasi 3 siklus naik--turun--naik ($h \in [0{,}10;\,0{,}80]\text{ m}$, $24$ titik) untuk mendapatkan $\rho_{\text{reg}}$ yang diuji silang lewat $E_n$ terhadap penimbangan gravimetri $500\text{ mL}$.
+    \item \textbf{Kalibrasi Venturi, Kavitasi, \& Rugi Daya}: Mensimulasikan $8$ bukaan katup ($\Delta p \in [0{,}6;\,9{,}0]\text{ kPa}$, $3$ ulangan) beserta acuan gravimetri ($30\text{ s}$), meregresi $Q_{\text{acuan}}$ terhadap $\sqrt{2\Delta p/\rho}$ dengan matriks kovarians untuk mengekstrak $C_d \pm u(C_d)$, memetakan $Q_{\max}$ kavitasi pada suhu $20^\circ\text{C}$ dan $60^\circ\text{C}$, serta menghitung biaya listrik tahunan ($6000\text{ jam/th}$, $\eta_{\text{pompa}} = 0{,}65$, tarif $\text{Rp}\,1500/\text{kWh}$).
+    \item \textbf{Pengosongan Tangki \& Uji Silang $C_{d,0}$}: Membandingkan konvergensi solver Euler vs RK4 ($\Delta t \in \{10, 5, 2{,}5, 1{,}0\}\text{ s}$), merekam kurva $h(t)$ virtual hingga $t = 500\text{ s}$ (selang $10\text{ s}$, $3$ ulangan) untuk memperoleh $C_{d,0}^{(\text{trans})}$ dari regresi $\sqrt{h}$ vs $t$, lalu mengujinya terhadap metode penampungan langsung tunak pada $h = 0{,}500\text{ m}$ ($5$ ulangan) dengan bilangan $E_n$.
+    \item \textbf{Anggaran Ketidakpastian GUM \& Monte Carlo}: Mengevaluasi \eqref{eq:gum} pada titik kerja $\Delta p = 4{,}50\text{ kPa}$ dan melakukan validasi distribusi $10\,000$ iterasi pada model non-linear penuh \eqref{eq:iso5167}.
+\end{enumerate}
+
+\section{Hasil dan Pembahasan}
+
+\subsection{Hidrostatika, Galat Pemodelan, dan Kalibrasi Level}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\textwidth]{fig1_system_hydrostatics.pdf}
+\caption{(a) Tata letak fisik stasiun tangki proses beserta rantai pengukuran sensor beda tekanan MPX5010DP; (b) kurva kalibrasi hidrostatik terkoreksi nol terhadap kurva tanpa \textit{zeroing} ($+185\text{ Pa}$ \textit{offset}) dan titik galat pemodelan akibat lapisan minyak $0{,}20\text{ m}$.}
+\label{fig:hydrostatics}
+\end{figure*}
+
+Tata letak sistem proses dan hasil kalibrasi hidrostatik ditampilkan pada Gambar~\ref{fig:hydrostatics} dan Tabel~\ref{tab:hydro}. Pada level kerja maksimum $H_{\max} = 0{,}800\text{ m}$, tekanan dasar tangki mencapai $7{,}832\text{ kPa}$ ($78{,}3\%$ dari rentang ukur $10\text{ kPa}$ MPX5010DP), sehingga pemanfaatan span sensor sangat optimal tanpa risiko kelebihan tekanan.
+
+\begin{table}[!t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\renewcommand{\arraystretch}{1.12}
+\caption{Ringkasan Verifikasi Hidrostatika, Galat Model, dan Uji Silang $\rho$}
+\label{tab:hydro}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lll@{}}
+\toprule
+\textbf{Pengujian / Parameter} & \textbf{Hasil} & \textbf{Keterangan} \\
+\midrule
+Fluida gradien ($a = 0{,}05\text{ m}^{-1}$) & $7988{,}95\text{ Pa}$ & Galat Simpson $2{,}28\times 10^{-14}\%$ \\
+Asumsi $\rho$ tetap pd gradien & $7832{,}30\text{ Pa}$ & Galat pemodelan $-1{,}96\%$ \\
+Lapisan minyak $0{,}20\text{ m}$ & $h_{\text{tampil}} = 0{,}7743\text{ m}$ & Meleset $-25{,}7\text{ mm}$ ($-3{,}21\%$) \\
+Suhu $20^\circ \to 35^\circ\text{C}$ & $h_{\text{tampil}} = 0{,}7968\text{ m}$ & Meleset $-3{,}2\text{ mm}$ ($-0{,}40\%$) \\
+Gaya jendela ($b = 0{,}15\text{ m}$) & $F = 242{,}31\text{ N}$ & $h_{\text{cp}} = 0{,}5636\text{ m}$ \\
+Regresi $\rho$ (terkoreksi nol) & $998{,}4 \pm 3{,}7\text{ kg/m}^3$ & $c = -7{,}0\text{ Pa}$, $R^2=0{,}99997$ \\
+Regresi tanpa \textit{zeroing} & $c = +178{,}9\text{ Pa}$ & $R^2=0{,}99997$ (bias $+18{,}3\text{ mm}$) \\
+Gravimetri $\rho$ (Metode 2) & $998{,}2 \pm 1{,}8\text{ kg/m}^3$ & $E_n = 0{,}06 \le 1$ (Sepakat) \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Hasil pada Tabel~\ref{tab:hydro} memberi tiga pelajaran penting bagi instrumentasi industri:
+\begin{enumerate}
+    \item \textbf{Galat Numerik vs Galat Pemodelan}: Integrasi Simpson pada fluida bergradien identik dengan solusi analitik hingga presisi mesin ($2{,}28 \times 10^{-14}\%$), demikian pula gaya jendela inspeksi $F = 242{,}31\text{ N}$ (selisih Simpson $2{,}84 \times 10^{-14}\text{ N}$) dengan pusat tekanan $h_{\text{cp}} = 0{,}5636\text{ m}$ ($13{,}6\text{ mm}$ di bawah titik berat $h_c = 0{,}550\text{ m}$, menimbulkan momen $3{,}30\text{ N}\cdot\text{m}$ jika engsel dipasang di tengah). Namun, ketika model mengabaikan gradien ($\rho$ dianggap konstan), langsung muncul galat $-1{,}96\%$ dan melampaui ambang $1\%$ sejak $a_{\text{grad}} = 0{,}0253\text{ m}^{-1}$. Hal serupa terjadi saat lapisan minyak $0{,}20\text{ m}$ mengapung di atas air ($-25{,}7\text{ mm}$) atau suhu naik ke $35^\circ\text{C}$ ($-3{,}2\text{ mm}$): sensor bekerja sempurna, tetapi model konversi \eqref{eq:level_hidrostatik} keliru karena $\rho$ berubah, sehingga di industri pemisah minyak--air diperlukan dua transmiter atau metode antarmuka independen \cite{mohamed2021}.
+    \item \textbf{Bahaya Mengandalkan $R^2$ Tanpa Memeriksa Intersep}: Pada Gambar~\ref{fig:hydrostatics}(b), kurva tanpa prosedur \textit{zeroing} memiliki koefisien determinasi $R^2 = 0{,}99997$ yang persis sama dengan kurva terkoreksi, namun memiliki titik potong $c = +178{,}9 \pm 5{,}4\text{ Pa}$ yang menggeser seluruh bacaan level sebesar $+18{,}3\text{ mm}$. Sebaliknya, setelah prosedur nol dilakukan, intersep menjadi $c = -7{,}0 \pm 5{,}4\text{ Pa}$ (konsisten dengan nol dalam $1{,}3u(c)$), dengan histeresis maksimum teramati $25{,}4\text{ Pa}$ ($0{,}25\%$ span).
+    \item \textbf{Kesepakatan Dua Metode Bebas}: Rapat massa hasil kemiringan regresi hidrostatik $\rho_{\text{reg}} = (998{,}4 \pm 3{,}7)\text{ kg/m}^3$ sepakat erat dengan pengukuran gravimetri langsung $\rho_{\text{grav}} = (998{,}2 \pm 1{,}8)\text{ kg/m}^3$, menghasilkan bilangan $E_n = 0{,}06 \le 1$.
+\end{enumerate}
+
+\subsection{Kalibrasi Meter Venturi, Kavitasi, dan Efisiensi Energi}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\textwidth]{fig2_venturi_calibration.pdf}
+\caption{(a) Kurva karakteristik $Q$ terhadap $\Delta p$ untuk meter Venturi terukur dibandingkan teori dan pelat orifis ($\beta = 0{,}50$); (b) regresi kalibrasi linear $Q_{\text{acuan}}$ terhadap $\sqrt{2\Delta p/\rho}$ beserta \textit{inset} galat sistematis akibat melupakan faktor kecepatan datang $E$.}
+\label{fig:venturi}
+\end{figure*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\textwidth]{fig3_cavitation_energy.pdf}
+\caption{(a) Peta batas aman kavitasi leher Venturi $Q_{\max}$ terhadap tekanan mutlak hulu pada $20^\circ\text{C}$ dan $60^\circ\text{C}$; (b) perbandingan rugi tekanan permanen dan estimasi biaya listrik pompa tahunan ($6000\text{ jam/tahun}$) antara pelat orifis dan meter Venturi.}
+\label{fig:cavit_energy}
+\end{figure*}
+
+Kalibrasi meter Venturi pada $8$ bukaan katup ($\Delta p = 0{,}6\text{--}9{,}0\text{ kPa}$, bilangan Reynolds di leher $\text{Re}_d = 2{,}20 \times 10^4$ hingga $8{,}54 \times 10^4$) ditunjukkan pada Gambar~\ref{fig:venturi}. Regresi linear antara debit acuan gravimetri dan $\sqrt{2\Delta p/\rho}$ memberikan koefisien debit terukur:
+\begin{equation*}
+C_d = 0{,}9805 \pm 0{,}0053, \qquad R^2 = 0{,}99990,
+\end{equation*}
+dengan titik potong $Q_0 = (-0{,}70 \pm 1{,}99)\text{ mL/s}$ ($0{,}07\%$ dari debit kerja, mencakup nol secara statistik) dan berselisih hanya $+0{,}26\%$ terhadap acuan desain $0{,}978$. Pada \textit{inset} Gambar~\ref{fig:venturi}(b), pengabaian faktor kecepatan datang $E = (1-\beta^4)^{-1/2} = 1{,}0328$ menyebabkan debit terhitung selalu terlalu kecil: $-3{,}18\%$ pada $\beta = 0{,}50$ dan membengkak hingga $-12{,}83\%$ pada $\beta = 0{,}70$.
+
+\begin{table}[!t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.12}
+\caption{Perbandingan Kinerja Venturi vs Pelat Orifis ($Q_{\text{op}} = 0{,}9554\text{ L/s}$) dan Batas Kavitasi}
+\label{tab:venturi_cavit}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lcc@{}}
+\toprule
+\textbf{Metrik Evaluasi} & \textbf{Meter Venturi} & \textbf{Pelat Orifis} \\
+\midrule
+Koefisien debit ($C_d$) & $0{,}9805$ (ukur) & $0{,}6100$ (acuan) \\
+Beda tekanan kerja ($\Delta p$) & $4{,}50\text{ kPa}$ & $11{,}63\text{ kPa}$ \\
+Fraksi rugi permanen & $10{,}0\%$ & $73{,}2\%$ \\
+Rugi tekanan permanen ($\Delta p_{\text{perm}}$) & $0{,}450\text{ kPa}$ & $8{,}512\text{ kPa}$ ($18{,}9\times$) \\
+Daya listrik hilang ($\eta=0{,}65$) & $0{,}66\text{ W}$ & $12{,}51\text{ W}$ \\
+Biaya energi ($6000\text{ jam/th}$) & $\text{Rp}\,5\,953/\text{th}$ & $\text{Rp}\,112\,594/\text{th}$ \\
+\midrule
+\multicolumn{3}{@{}l}{\textit{Batas Aman Kavitasi Venturi ($Q_{\max}$ terhadap Lokasi Pemasangan)}} \\
+Sisi tekan ($p_1 = 180\text{ kPa}$ abs) & \multicolumn{2}{c}{$6{,}00\text{ L/s}$ ($20^\circ\text{C}$) / $5{,}74\text{ L/s}$ ($60^\circ\text{C}$)} \\
+Atmosfer ($p_1 = 101{,}3\text{ kPa}$ abs) & \multicolumn{2}{c}{$4{,}48\text{ L/s}$ ($20^\circ\text{C}$) / $4{,}09\text{ L/s}$ ($60^\circ\text{C}$)} \\
+Sisi isap ($p_1 = 35\text{ kPa}$ abs) & \multicolumn{2}{c}{$2{,}57\text{ L/s}$ ($20^\circ\text{C}$) / $1{,}76\text{ L/s}$ ($60^\circ\text{C}$)} \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Perbandingan energi dan batas kavitasi pada Gambar~\ref{fig:cavit_energy} serta Tabel~\ref{tab:venturi_cavit} mengungkap dua implikasi rekayasa penting:
+\begin{itemize}
+    \item \textbf{Biaya Operasi vs Harga Beli}: Pada debit kerja yang sama ($Q_{\text{op}} = 0{,}9554\text{ L/s} = 3{,}44\text{ m}^3/\text{jam}$), pelat orifis membutuhkan $\Delta p$ lebih besar ($11{,}63\text{ kPa}$) dan membuang $73{,}2\%$ di antaranya menjadi turbulensi permanen ($8{,}51\text{ kPa}$), atau \textbf{$18{,}9$ kali lebih boros} daripada Venturi ($0{,}45\text{ kPa}$). Meskipun pada skala pilot selisihnya hanya $\text{Rp}\,106{,}6\text{ ribu/tahun}$, pada pipa utilitas industri berdebit $10\times$ lebih besar selisih daya pemompaan menjadi sangat signifikan secara ekonomis.
+    \item \textbf{Risiko Kavitasi pada Sisi Isap \& Suhu Tinggi}: Memindahkan Venturi dari sisi tekan pompa ($180\text{ kPa}$ mutlak) ke sisi isap pompa ($35\text{ kPa}$ mutlak) memangkas batas aman $Q_{\max}$ sebesar $57\%$ pada $20^\circ\text{C}$ ($6{,}00 \to 2{,}57\text{ L/s}$) dan hingga $69\%$ ketika fluida memanas menjadi $60^\circ\text{C}$ ($1{,}76\text{ L/s}$, karena $p_{\text{uap}}$ melonjak dari $2{,}34\text{ kPa}$ menjadi $19{,}94\text{ kPa}$). Sebagaimana terlihat pada Gambar~\ref{fig:cavit_energy}(a), mengabaikan $p_{\text{uap}}$ pada air $60^\circ\text{C}$ di sisi isap menaksir batas aman terlalu tinggi sebesar $+52{,}4\%$ ($2{,}68\text{ L/s}$), sedangkan memakai tekanan \textit{gauge} pada sisi tekan justru keliru menaksir $Q_{\max} = 3{,}99\text{ L/s}$ alih-alih $6{,}00\text{ L/s}$. Oleh karena itu, meter beda tekanan wajib dipasang di sisi tekan pompa.
+\end{itemize}
+
+\subsection{Pengosongan Tangki (RK4 vs Euler) dan Uji Silang \texorpdfstring{$C_{d,0}$}{Cd,0}}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\textwidth]{fig4_tank_draining_rk4.pdf}
+\caption{(a) Dinamika pengosongan tangki $h(t)$ (analitik, RK4, Euler $\Delta t = 5\text{ s}$, dan rekaman sensor virtual) dengan \textit{inset} kurva konvergensi galat log-log; (b) linearisasi $\sqrt{h}$ terhadap $t$, ringkasan uji silang $E_n$, dan plot sisa regresi yang acak di sekitar nol.}
+\label{fig:draining}
+\end{figure*}
+
+\begin{table}[!t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.12}
+\caption{Konvergensi Penyelesai ODE dan Uji Silang Koefisien Debit Orifis $C_{d,0}$}
+\label{tab:draining}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lcc@{}}
+\toprule
+\textbf{Parameter Uji} & \textbf{Metode 1 / RK4} & \textbf{Metode 2 / Euler} \\
+\midrule
+Galat maks ODE ($\Delta t = 10\text{ s}$) & $1{,}82\times 10^{-5}\text{ mm}$ & $4{,}105\text{ mm}$ \\
+Galat maks ODE ($\Delta t = 5\text{ s}$) & $1{,}11\times 10^{-6}\text{ mm}$ & $2{,}043\text{ mm}$ \\
+Galat maks ODE ($\Delta t = 1\text{ s}$) & $1{,}73\times 10^{-9}\text{ mm}$ & $0{,}407\text{ mm}$ \\
+Orde konvergensi empiris & $4{,}02$ ($O(\Delta t^4)$) & $1{,}00$ ($O(\Delta t^1)$) \\
+\midrule
+$C_{d,0}$ terukur & $0{,}6187 \pm 0{,}0043$ & $0{,}6143 \pm 0{,}0059$ \\
+Metode pengukuran & Kurva $h(t)$ (transien) & Tampung $15\text{ s}$ (tunak) \\
+Pemulihan $h_0$ & $(801{,}1 \pm 0{,}1)\text{ mm}$ & Diatur $800{,}0\text{ mm}$ \\
+Bilangan kesepakatan ($E_n$) & \multicolumn{2}{c}{$E_n = 0{,}60 \le 1$ \textbf{(Sepakat)}} \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Hasil simulasi pengosongan tangki ($t_{\text{kosong,teori}} = 723{,}8\text{ s}$) tercantum pada Gambar~\ref{fig:draining} dan Tabel~\ref{tab:draining}. Pada langkah waktu $\Delta t = 5\text{ s}$, metode RK4 hanya memiliki galat maksimum $1{,}11 \times 10^{-6}\text{ mm}$ terhadap solusi analitik \eqref{eq:analitik_tangki}, sedangkan metode Euler meleset $2{,}043\text{ mm}$. Grafik \textit{log-log} pada \textit{inset} Gambar~\ref{fig:draining}(a) mengonfirmasi teori galat pemotongan: memperkecil $\Delta t$ sepuluh kali lipat menurunkan galat Euler tepat $10$ kali (orde $1{,}00$) dan menekan galat RK4 sebesar $10\,482$ kali (orde $4{,}02$).
+
+Pada Gambar~\ref{fig:draining}(b), regresi linearisasi $\sqrt{h}$ terhadap $t$ ($t \le 500\text{ s}$, $R^2 = 0{,}999997$) menghasilkan $k_{\text{ukur}} = 2{,}4664 \times 10^{-3}\text{ m}^{1/2}/\text{s}$ dan koefisien debit transien $C_{d,0}^{(\text{trans})} = 0{,}6187 \pm 0{,}0043$. Titik potong regresi memulihkan $h_0 = (801{,}1 \pm 0{,}1)\text{ mm}$ yang sangat dekat dengan tinggi awal $800\text{ mm}$, sementara plot sisa regresi di panel bawah bersebar acak di sekitar nol ($\sigma = 3{,}13 \times 10^{-4}\text{ m}^{1/2}$) tanpa pola lengkung sistematis---membuktikan model \eqref{eq:ode_tangki} sahih di sepanjang selang uji. Ketika diuji silang dengan metode penampungan gravimetri tunak ($C_{d,0}^{(\text{tunak})} = 0{,}6143 \pm 0{,}0059$), diperoleh bilangan $E_n = 0{,}60 \le 1$, yang menandakan kedua metode bebas sepakat secara metrologis dalam batas ketidakpastian gabungannya.
+
+\subsection{Anggaran Ketidakpastian GUM dan Validasi Monte Carlo}
+
+\begin{table}[!t]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.12}
+\caption{Anggaran Ketidakpastian GUM Debit Venturi ($\Delta p = 4{,}50\text{ kPa}$)}
+\label{tab:gum}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lccc@{}}
+\toprule
+\textbf{Besaran Masukan} & \textbf{$u_{\text{rel}}$ (\%)} & \textbf{$p_i$} & \textbf{Sumbangan (\%)} \\
+\midrule
+Koefisien debit ($C_d$) & $0{,}544$ & $+1{,}00$ & $45{,}27$ \\
+Diameter leher ($d$) & $0{,}250$ & $+2{,}13$ & $43{,}48$ \\
+Beda tekanan ($\Delta p$) & $0{,}500$ & $+0{,}50$ & $9{,}55$ \\
+Rapat massa ($\rho$) & $0{,}200$ & $-0{,}50$ & $1{,}53$ \\
+Diameter pipa ($D$) & $0{,}250$ & $-0{,}13$ & $0{,}17$ \\
+\midrule
+\textbf{Gabungan ($u_c/Q$)} & \textbf{$0{,}809$} & --- & \textbf{$100{,}00$} \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\textwidth]{fig5_uncertainty_budget.pdf}
+\caption{(a) Kontribusi varians masing-masing besaran dalam anggaran ketidakpastian GUM pada titik kerja $\Delta p = 4{,}50\text{ kPa}$; (b) validasi distribusi Monte Carlo ($N = 10\,000$) terhadap kurva normal analitik GUM dan nilai nominal $Q_{\text{nom}}$.}
+\label{fig:gum_mc}
+\end{figure*}
+
+Rincian anggaran ketidakpastian debit Venturi pada titik kerja $\Delta p = 4{,}50\text{ kPa}$ disajikan pada Tabel~\ref{tab:gum} dan Gambar~\ref{fig:gum_mc}. Pendekatan GUM menghasilkan $Q = (0{,}9554 \pm 0{,}0077)\text{ L/s}$ ($u_{\text{rel}} = 0{,}81\%$). Temuan khas instrumentasi tampak sangat jelas pada Tabel~\ref{tab:gum}: meskipun diameter leher $d$ memiliki ketidakpastian relatif paling kecil ($0{,}25\%$, setara $\pm 0{,}05\text{ mm}$), ia menyumbang \textbf{$43{,}48\%$ varians total}---lebih dari $4{,}5$ kali sumbangan transmiter $\Delta p$ ($9{,}55\%$)! Penyebabnya adalah pangkat sensitivitas $p_d = +2{,}133$ yang mengkuadratkan pengaruhnya ($p_d^2 = 4{,}55$), sedangkan $\Delta p$ masuk di bawah akar kuadrat ($p_{\Delta p}^2 = 0{,}25$). Analisis skenario mengonfirmasi bahwa menyetengahkan ketidakpastian $C_d$ atau $d$ menurunkan ketidakpastian total masing-masing sebesar $18{,}7\%$ dan $17{,}9\%$, sedangkan membeli transmiter $\Delta p$ yang dua kali lebih teliti hanya menurunkan ketidakpastian total sebesar $3{,}6\%$.
+
+Pada Gambar~\ref{fig:gum_mc}(b), simulasi Monte Carlo $10\,000$ iterasi pada model penuh \eqref{eq:iso5167} menghasilkan rata-rata $0{,}9552\text{ L/s}$ dan simpangan baku $0{,}0078\text{ L/s}$ (interval kepercayaan $95\%$: $[0{,}9399,\,0{,}9706]\text{ L/s}$), yang bersesuaian erat dengan kurva normal GUM (selisih simpangan baku hanya $1{,}06\%$).
+
+\section{Kesimpulan}
+
+Simulasi rantai pengukuran mekanika fluida berbasis sensor beda tekanan virtual MPX5010DP pada stasiun tangki proses industri telah berhasil dibangun dan divalidasi secara menyeluruh. Pertama, verifikasi numerik mengonfirmasi ketepatan kaidah Simpson hingga $2{,}28 \times 10^{-14}\%$ dan metode RK4 pada orde $4{,}02$ ($1{,}11\times 10^{-6}\text{ mm}$ pada $\Delta t = 5\text{ s}$), sekaligus menunjukkan bahwa perubahan $\rho$ fluida (gradien konsentrasi, lapisan minyak, dan kenaikan suhu) serta pengabaian \textit{zeroing} menghasilkan galat sistematis nyata meskipun nilai $R^2$ tetap mendekati satu. Kedua, kalibrasi meter Venturi ISO~5167 ($\beta = 0{,}500$) menghasilkan $C_d = 0{,}9805 \pm 0{,}0053$ serta membuktikan keunggulan efisiensi Venturi atas pelat orifis ($18{,}9\times$ lebih hemat rugi tekanan permanen) dan pentingnya penempatan meter di sisi tekan pompa untuk mencegah kavitasi. Ketiga, pola uji silang dua metode bebas berhasil memvalidasi kesepakatan pengukuran rapat massa ($E_n = 0{,}06 \le 1$) dan koefisien debit orifis kuras ($E_n = 0{,}60 \le 1$). Keempat, anggaran ketidakpastian GUM ($u_{\text{rel}} = 0{,}81\%$) yang tervalidasi oleh Monte Carlo (beda $1{,}06\%$) menegaskan bahwa perbaikan kalibrasi $C_d$ ($45{,}3\%$) dan ketelitian dimensi leher $d$ ($43{,}5\%$) jauh lebih berdampak daripada sekadar mengganti transmiter beda tekanan yang lebih mahal.
+
+\section*{Declaration of Generative AI and AI-Assisted Technologies in the Writing Process}
+
+Selama penyusunan karya ini, penulis memanfaatkan teknologi kecerdasan buatan generatif (\textit{generative AI}) untuk membantu penataan struktur skrip simulasi Python. Setelah menggunakan alat bantu tersebut, penulis meninjau ulang seluruh penurunan matematis, memeriksa ketepatan algoritma dan hasil komputasi secara mandiri, menyunting konten sesuai kebutuhan, dan bertanggung jawab penuh atas seluruh isi publikasi ini.
+
+\balance
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
